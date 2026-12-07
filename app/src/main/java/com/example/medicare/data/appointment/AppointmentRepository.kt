@@ -4,11 +4,15 @@ import com.example.medicare.model.AppointmentStatus
 import com.example.medicare.model.Appointment
 import com.example.medicare.model.DoctorSchedule
 import com.example.medicare.model.ShiftTimeNormalizer
+import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.util.Date
 
 class AppointmentRepository(
     private val auth: FirebaseAuth = FirebaseAuth.getInstance(),
@@ -350,6 +354,58 @@ class AppointmentRepository(
         updateAppointmentStatus(appointmentId, AppointmentStatus.ARRIVED, callback)
     }
 
+    fun cancelAppointmentForNoShow(appointmentId: String, callback: (Result<Unit>) -> Unit) {
+        val doctor = auth.currentUser ?: run {
+            callback(Result.failure(IllegalStateException("Vui lòng đăng nhập lại bằng tài khoản bác sĩ.")))
+            return
+        }
+        val appointment = firestore.collection(APPOINTMENTS_COLLECTION).document(appointmentId)
+        val notification = firestore.collection(NOTIFICATIONS_COLLECTION).document()
+        firestore.runTransaction { transaction ->
+            val current = transaction.get(appointment)
+            if (!current.exists()) throw NoSuchElementException("Không tìm thấy lịch hẹn.")
+            if (current.getString("doctorId") != doctor.uid)
+                throw IllegalStateException("Bạn không thể hủy lịch của bác sĩ khác.")
+            if (current.getString("status") != AppointmentStatus.CONFIRMED.name)
+                throw IllegalStateException("Chỉ có thể hủy lịch đã xác nhận khi bệnh nhân chưa đến.")
+            val noShowAfter = current.getTimestamp("noShowAfter")
+                ?: throw IllegalStateException("Lịch hẹn chưa có mốc thời gian áp dụng quy định vắng mặt.")
+            if (Date().before(noShowAfter.toDate()))
+                throw IllegalStateException("Chỉ có thể hủy sau 15 phút kể từ giờ hẹn.")
+
+            val patientId = current.getString("patientId").orEmpty()
+            val scheduleId = current.getString("scheduleId").orEmpty()
+            val startTime = current.getString("startTime").orEmpty()
+            val slotRef = slotReference(scheduleId, startTime)
+            val slot = slotRef?.let(transaction::get)
+            transaction.update(appointment, mapOf(
+                "status" to AppointmentStatus.CANCELLED.name,
+                "cancellationReason" to NO_SHOW_CANCELLATION_REASON,
+                "updatedAt" to FieldValue.serverTimestamp(),
+            ))
+            if (slotRef != null && slot?.exists() == true &&
+                slot.getString("appointmentId") == appointmentId &&
+                slot.getString("state") == BookingSlotRepository.RESERVED) {
+                transaction.update(slotRef, mapOf(
+                    "state" to BookingSlotRepository.FREE,
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                ))
+            }
+            if (patientId.isNotBlank()) transaction.set(notification, mapOf(
+                "id" to notification.id,
+                "userId" to patientId,
+                "title" to "Lịch khám đã được hủy",
+                "body" to "Lịch khám ${current.getString("appointmentDate").orEmpty()} · $startTime đã được hủy vì bạn chưa đến sau 15 phút.",
+                "type" to "APPOINTMENT_NO_SHOW_CANCELLED",
+                "appointmentId" to appointmentId,
+                "isRead" to false,
+                "createdAt" to FieldValue.serverTimestamp(),
+            ))
+            Unit
+        }.addOnSuccessListener { callback(Result.success(Unit)) }
+            .addOnFailureListener { callback(Result.failure(it)) }
+    }
+
     fun cancelAppointmentByPatient(
         appointmentId: String,
         reason: String,
@@ -400,6 +456,17 @@ class AppointmentRepository(
             callback(Result.failure(IllegalStateException("Khung giờ khám này đã quá hạn. Vui lòng chọn lịch khác.")))
             return
         }
+        val noShowAfter = runCatching {
+            Timestamp(Date.from(
+                LocalDateTime.of(LocalDate.parse(schedule.workDate), LocalTime.parse(startTime))
+                    .plusMinutes(NO_SHOW_GRACE_MINUTES)
+                    .atZone(ZoneId.systemDefault())
+                    .toInstant(),
+            ))
+        }.getOrElse {
+            callback(Result.failure(IllegalArgumentException("Ngày hoặc giờ khám không hợp lệ.")))
+            return
+        }
         val document = firestore.collection(APPOINTMENTS_COLLECTION).document()
         val scheduleRef = firestore.collection("doctorSchedules").document(schedule.id)
         val slotRef = firestore.collection(BookingSlotRepository.COLLECTION)
@@ -438,6 +505,7 @@ class AppointmentRepository(
                         "endTime" to endTime,
                         "reason" to reason,
                         "status" to AppointmentStatus.PENDING.name,
+                        "noShowAfter" to noShowAfter,
                         "createdAt" to FieldValue.serverTimestamp(),
                         "updatedAt" to FieldValue.serverTimestamp(),
                     ))
@@ -481,5 +549,7 @@ class AppointmentRepository(
         const val USERS_COLLECTION = "users"
         const val NOTIFICATIONS_COLLECTION = "notifications"
         const val AUDIT_LOGS_COLLECTION = "appointmentAuditLogs"
+        const val NO_SHOW_GRACE_MINUTES = 15L
+        const val NO_SHOW_CANCELLATION_REASON = "Bệnh nhân không đến sau 15 phút"
     }
 }

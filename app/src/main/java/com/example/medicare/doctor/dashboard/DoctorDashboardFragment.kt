@@ -4,6 +4,8 @@ import android.app.DatePickerDialog
 import android.app.AlertDialog
 import android.content.Intent
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -25,6 +27,8 @@ import com.example.medicare.model.AppointmentStatus
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.Duration
 import java.time.format.DateTimeFormatter
 import java.util.Calendar
 
@@ -168,6 +172,9 @@ class DoctorDashboardFragment : Fragment() {
         visitDialog = dialog
         dialog.setContentView(sheet.root)
         var current = appointment
+        val noShowHandler = Handler(Looper.getMainLooper())
+        var renderState: () -> Unit = {}
+        val refreshNoShowButton = Runnable { if (dialog.isShowing) renderState() }
         val patientLabel = appointment.patientName.ifBlank { getString(R.string.doctor_patient) }
         sheet.doctorVisitAvatar.text = patientLabel.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "👤"
         sheet.doctorVisitName.text = patientLabel
@@ -178,9 +185,11 @@ class DoctorDashboardFragment : Fragment() {
             .format(DateTimeFormatter.ofPattern("dd/MM/yyyy")) }.getOrDefault(appointment.appointmentDate)
         sheet.doctorVisitTime.text = "${appointment.startTime} – ${appointment.endTime}"
         sheet.doctorVisitReason.text = appointment.reason.ifBlank { getString(R.string.doctor_no_reason) }
-        fun renderState() {
+        renderState = {
             sheet.doctorVisitStatus.text = label(current.status)
             sheet.doctorVisitArrived.visibility = if (current.status == AppointmentStatus.CONFIRMED) View.VISIBLE else View.GONE
+            val noShowAvailable = canCancelForNoShow(current)
+            sheet.doctorVisitNoShowCancel.visibility = if (noShowAvailable) View.VISIBLE else View.GONE
             sheet.doctorVisitExam.visibility = if (current.status in setOf(AppointmentStatus.CONFIRMED,
                 AppointmentStatus.ARRIVED, AppointmentStatus.IN_PROGRESS, AppointmentStatus.COMPLETED)) View.VISIBLE else View.GONE
             sheet.doctorVisitExam.isEnabled = current.status != AppointmentStatus.CONFIRMED
@@ -191,10 +200,13 @@ class DoctorDashboardFragment : Fragment() {
                 else -> "Bắt đầu khám"
             }
             sheet.doctorVisitHint.text = when (current.status) {
-                AppointmentStatus.CONFIRMED -> "Xác nhận bệnh nhân đã đến trước khi bắt đầu khám."
+                AppointmentStatus.CONFIRMED -> if (noShowAvailable)
+                    "Bệnh nhân đã quá giờ hẹn 15 phút. Bạn có thể hủy lịch nếu bệnh nhân chưa đến."
+                else "Xác nhận bệnh nhân đã đến trước khi bắt đầu khám. Nút hủy sẽ hiện sau 15 phút nếu bệnh nhân chưa đến."
                 AppointmentStatus.ARRIVED -> "Đã ghi nhận bệnh nhân đến. Bạn có thể bắt đầu khám."
                 AppointmentStatus.IN_PROGRESS -> "Đang khám · Nhập kết quả và lưu nháp hoặc hoàn tất lượt khám."
                 AppointmentStatus.COMPLETED -> "Lượt khám đã hoàn tất."
+                AppointmentStatus.CANCELLED -> "Lịch khám đã được hủy."
                 else -> "Lịch khám chưa sẵn sàng để tiếp nhận."
             }
             sheet.doctorVisitChat.visibility = sheet.doctorVisitExam.visibility
@@ -239,16 +251,51 @@ class DoctorDashboardFragment : Fragment() {
         }
         sheet.doctorVisitClose.setOnClickListener { dialog.dismiss() }
         sheet.doctorVisitArrived.setOnClickListener { updateStatus(true) }
+        sheet.doctorVisitNoShowCancel.setOnClickListener {
+            AlertDialog.Builder(requireContext())
+                .setTitle("Hủy lịch do bệnh nhân vắng mặt?")
+                .setMessage("Chỉ hủy nếu bệnh nhân chưa đến sau 15 phút kể từ giờ hẹn.")
+                .setNegativeButton("Quay lại", null)
+                .setPositiveButton("Hủy lịch") { _, _ ->
+                    sheet.doctorVisitNoShowCancel.isEnabled = false
+                    repository.cancelAppointmentForNoShow(current.id) { result ->
+                        if (_binding == null) return@cancelAppointmentForNoShow
+                        result.onSuccess {
+                            load()
+                            Toast.makeText(requireContext(), "Đã hủy lịch do bệnh nhân không đến.", Toast.LENGTH_LONG).show()
+                            dialog.dismiss()
+                        }.onFailure { error ->
+                            sheet.doctorVisitNoShowCancel.isEnabled = true
+                            Toast.makeText(requireContext(), error.message ?: "Không thể hủy lịch.", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }.show()
+        }
         sheet.doctorVisitExam.setOnClickListener {
             if (current.status == AppointmentStatus.ARRIVED) updateStatus(false)
             else { dialog.dismiss(); openAppointment(current) }
         }
         sheet.doctorVisitChat.setOnClickListener { dialog.dismiss(); openChat(current) }
+        dialog.setOnDismissListener { noShowHandler.removeCallbacks(refreshNoShowButton) }
         renderState()
+        noShowDeadline(appointment)?.let { deadline ->
+            val delay = Duration.between(LocalDateTime.now(), deadline).toMillis()
+            if (appointment.status == AppointmentStatus.CONFIRMED && delay > 0)
+                noShowHandler.postDelayed(refreshNoShowButton, delay)
+        }
         dialog.show()
         dialog.behavior.state = BottomSheetBehavior.STATE_EXPANDED
         dialog.behavior.skipCollapsed = true
     }
+
+    private fun noShowDeadline(appointment: Appointment): LocalDateTime? = runCatching {
+        LocalDateTime.of(LocalDate.parse(appointment.appointmentDate), java.time.LocalTime.parse(appointment.startTime))
+            .plusMinutes(15)
+    }.getOrNull()
+
+    private fun canCancelForNoShow(appointment: Appointment): Boolean =
+        appointment.status == AppointmentStatus.CONFIRMED &&
+            noShowDeadline(appointment)?.let { !LocalDateTime.now().isBefore(it) } == true
 
     private fun label(status: AppointmentStatus) = getString(when (status) {
         AppointmentStatus.CONFIRMED -> R.string.doctor_status_confirmed

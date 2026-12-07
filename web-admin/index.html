@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f7fb">
+  <title>MediCare · Admin</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./src/styles/base.css">
+  <link rel="stylesheet" href="./src/styles/components.css">
+  <link rel="stylesheet" href="./src/styles/views.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main id="login-screen" class="login-screen">
+    <section class="login-card"><div class="brand-mark">✚</div><p class="eyebrow">MEDICARE · ADMIN PORTAL</p><h1>Chào mừng trở lại</h1><p class="muted">Đăng nhập bằng tài khoản quản trị MediCare.</p>
+      <form id="login-form"><label>Email<input id="email" type="email" autocomplete="username" required></label><label>Mật khẩu<input id="password" type="password" autocomplete="current-password" required></label><button class="button primary full">Đăng nhập <span>→</span></button></form><p id="login-error" class="form-error" role="alert"></p><p class="login-foot">Bảo mật bằng Firebase Authentication</p>
+    </section><div class="login-aside"><div class="aside-orb"></div><span>Chăm sóc tốt hơn,<br><b>bắt đầu từ đây.</b></span><small>Hệ thống quản lý phòng khám MediCare</small></div>
+  </main>
+  <div id="app-shell" class="app-shell hidden">
+    <aside class="sidebar"><a class="brand" href="#overview"><span class="brand-mark">✚</span><span>MediCare<small>ADMIN PORTAL</small></span></a><div class="workspace-label">QUẢN LÝ PHÒNG KHÁM</div>
+      <nav id="navigation">
+        <button class="nav-item active" data-view="overview"><span class="nav-icon">◫</span>Tổng quan</button>
+        <button class="nav-item" data-view="appointments"><span class="nav-icon">▦</span>Lịch hẹn <span id="pending-nav" class="nav-count hidden">0</span></button>
+        <button class="nav-item" data-view="doctors"><span class="nav-icon">⚕</span>Bác sĩ</button>
+        <button class="nav-item" data-view="patients"><span class="nav-icon">♙</span>Bệnh nhân</button>
+        <button class="nav-item" data-view="schedules"><span class="nav-icon">▤</span>Lịch làm việc</button>
+        <button class="nav-item" data-view="leave-requests"><span class="nav-icon">◷</span>Xin nghỉ / đổi ca <span id="leave-nav" class="nav-count hidden">0</span></button>
+        <button class="nav-item" data-view="specialties"><span class="nav-icon">✚</span>Chuyên khoa</button>
+        <button class="nav-item" data-view="work-shifts"><span class="nav-icon">◴</span>Ca làm</button>
+        <button class="nav-item" data-view="notifications"><span class="nav-icon">♢</span>Thông báo</button>
+        <button class="nav-item" data-view="reports"><span class="nav-icon">▥</span>Báo cáo</button>
+        <button class="nav-item" data-view="reviews"><span class="nav-icon">☆</span>Đánh giá</button>
+        <button class="nav-item" data-view="staff-chat"><span class="nav-icon">☏</span>Chat bác sĩ</button>
+      </nav>
+      <div class="sidebar-bottom"><div class="help-card"><span class="help-icon">✦</span><b>Quản trị hệ thống</b><p>Dữ liệu dùng chung với ứng dụng MediCare.</p></div><button id="logout-button" class="logout-button"><span>↪</span> Đăng xuất</button></div>
+    </aside>
+    <section class="main-area"><header class="topbar"><div class="breadcrumb"><span>Quản trị</span><b>/</b><strong id="page-crumb">Tổng quan</strong></div><div class="top-actions"><button id="refresh-button" class="icon-button" title="Tải lại">↻</button><div class="admin-profile"><div class="avatar">A</div><div><b>Quản trị viên</b><small id="admin-email">admin</small></div></div></div></header>
+      <main class="content"><div class="page-heading"><div><p class="eyebrow" id="today-label">MEDICARE · QUẢN LÝ Y TẾ</p><h1 id="page-title">Tổng quan</h1><p id="page-description" class="muted"></p></div><div id="page-actions"></div></div><div id="toast" class="toast hidden"></div><div id="view-root"></div></main><footer>© 2026 MediCare <span>•</span> Cổng quản trị</footer>
+    </section>
+  </div>
+  <dialog id="edit-dialog" class="edit-dialog"><form id="edit-form" method="dialog"><div class="dialog-heading"><h2 id="dialog-title">Cập nhật</h2><button type="button" id="dialog-close" class="icon-button">×</button></div><div id="dialog-fields"></div><div class="dialog-actions"><button type="button" id="dialog-cancel" class="mini-button">Hủy</button><button type="submit" class="button primary">Lưu</button></div></form></dialog>
+</body></html>

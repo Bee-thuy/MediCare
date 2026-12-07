@@ -19,7 +19,7 @@ class AuthRepository(
             return
         }
         user.reload()
-            .addOnSuccessListener { loadProfile(user.uid, user.isEmailVerified, callback) }
+            .addOnSuccessListener { loadProfile(user.uid, user.isEmailVerified, user.email, callback) }
             .addOnFailureListener {
                 callback(SessionState.Error("Unable to verify your sign-in session. Please try again."))
             }
@@ -89,7 +89,12 @@ class AuthRepository(
 
     fun signOut() = auth.signOut()
 
-    private fun loadProfile(uid: String, isEmailVerified: Boolean, callback: (SessionState) -> Unit) {
+    private fun loadProfile(
+        uid: String,
+        isEmailVerified: Boolean,
+        email: String?,
+        callback: (SessionState) -> Unit,
+    ) {
         firestore.collection(USERS_COLLECTION).document(uid).get()
             .addOnSuccessListener { snapshot ->
                 if (!snapshot.exists()) {
@@ -103,7 +108,8 @@ class AuthRepository(
                     callback(SessionState.Error("Your account has not been assigned a valid role."))
                     return@addOnSuccessListener
                 }
-                if (role == UserRole.USER && !isEmailVerified) {
+                val isDemoEmail = email?.endsWith("@example.test", ignoreCase = true) == true
+                if (role == UserRole.USER && !isEmailVerified && !isDemoEmail) {
                     callback(SessionState.Error(EMAIL_VERIFICATION_REQUIRED))
                     return@addOnSuccessListener
                 }

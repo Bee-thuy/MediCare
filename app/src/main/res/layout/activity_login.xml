@@ -71,7 +71,7 @@
                 <EditText android:id="@+id/loginPasswordInput" android:layout_width="match_parent"
                     android:layout_height="48dp" android:layout_marginTop="6dp"
                     android:autofillHints="password" android:background="@drawable/patient_profile_field_background"
-                    android:hint="Ít nhất 6 ký tự" android:inputType="textPassword"
+                    android:hint="Nhập mật khẩu" android:inputType="textPassword"
                     android:paddingHorizontal="14dp" android:singleLine="true"
                     android:textColor="@color/manager_ink" android:textSize="14sp" />
                 <TextView android:id="@+id/loginMessage" android:layout_width="match_parent"
@@ -105,19 +105,6 @@
                         android:indeterminateTint="@color/patient_purple"
                         android:visibility="gone" />
                 </FrameLayout>
-            </LinearLayout>
-            <LinearLayout android:id="@+id/loginQuickAccounts" android:layout_width="match_parent"
-                android:layout_height="wrap_content" android:layout_marginTop="16dp"
-                android:orientation="vertical" android:visibility="gone">
-                <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:layout_marginBottom="8dp" android:text="Đăng nhập nhanh để kiểm thử"
-                    android:textColor="@color/manager_ink" android:textSize="14sp" android:textStyle="bold" />
-                <com.google.android.material.button.MaterialButton android:id="@+id/loginQuickAdmin"
-                    style="@style/QuickTestAccountButton" android:text="Quản trị viên" />
-                <com.google.android.material.button.MaterialButton android:id="@+id/loginQuickDoctor"
-                    style="@style/QuickTestAccountButton" android:layout_marginTop="8dp" android:text="Bác sĩ" />
-                <com.google.android.material.button.MaterialButton android:id="@+id/loginQuickPatient"
-                    style="@style/QuickTestAccountButton" android:layout_marginTop="8dp" android:text="Bệnh nhân" />
             </LinearLayout>
         </LinearLayout>
     </LinearLayout>

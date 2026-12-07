@@ -129,7 +129,17 @@ service cloud.firestore {
           && request.resource.data.appointmentId == resource.data.appointmentId
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state', 'updatedAt'])
           && getAfter(/databases/$(database)/documents/appointments/$(resource.data.appointmentId)).data.patientId == request.auth.uid
-          && getAfter(/databases/$(database)/documents/appointments/$(resource.data.appointmentId)).data.status == 'CANCELLED');
+          && getAfter(/databases/$(database)/documents/appointments/$(resource.data.appointmentId)).data.status == 'CANCELLED')
+        || (isDoctor() && resource.data.state == 'RESERVED'
+          && request.resource.data.state == 'FREE'
+          && request.resource.data.appointmentId == resource.data.appointmentId
+          && resource.data.doctorId == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state', 'updatedAt'])
+          && getAfter(/databases/$(database)/documents/appointments/$(resource.data.appointmentId)).data.doctorId == request.auth.uid
+          && getAfter(/databases/$(database)/documents/appointments/$(resource.data.appointmentId)).data.status == 'CANCELLED'
+          && getAfter(/databases/$(database)/documents/appointments/$(resource.data.appointmentId)).data.cancellationReason == 'Bệnh nhân không đến sau 15 phút'
+          && getAfter(/databases/$(database)/documents/appointments/$(resource.data.appointmentId)).data.noShowAfter is timestamp
+          && request.time >= getAfter(/databases/$(database)/documents/appointments/$(resource.data.appointmentId)).data.noShowAfter);
       allow delete: if isAdmin();
     }
 
@@ -142,13 +152,27 @@ service cloud.firestore {
       allow get, list: if isAdmin()
         || (signedIn() && (resource.data.patientId == request.auth.uid || resource.data.doctorId == request.auth.uid));
       allow update: if isAdmin()
-        || (isDoctor()
-          && resource.data.doctorId == request.auth.uid
-          && ((resource.data.status == 'CONFIRMED' && request.resource.data.status == 'ARRIVED')
-            || (resource.data.status == 'ARRIVED' && request.resource.data.status == 'IN_PROGRESS')
-            || (resource.data.status == 'IN_PROGRESS' && request.resource.data.status == 'COMPLETED'))
+        || (isDoctor() && resource.data.doctorId == request.auth.uid
+          && resource.data.status == 'CONFIRMED'
+          && request.resource.data.status == 'ARRIVED'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']))
+        || (isDoctor() && resource.data.doctorId == request.auth.uid
+          && resource.data.status == 'ARRIVED'
+          && request.resource.data.status == 'IN_PROGRESS'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']))
+        || (isDoctor() && resource.data.doctorId == request.auth.uid
+          && resource.data.status == 'IN_PROGRESS'
+          && request.resource.data.status == 'COMPLETED'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']))
+        || (isDoctor() && resource.data.doctorId == request.auth.uid
+          && resource.data.status == 'CONFIRMED'
+          && request.resource.data.status == 'CANCELLED'
+          && resource.data.noShowAfter is timestamp
+          && request.time >= resource.data.noShowAfter
+          && request.resource.data.cancellationReason == 'Bệnh nhân không đến sau 15 phút'
+          && slotReleasedOrLegacy(appointmentId)
           && request.resource.data.diff(resource.data).affectedKeys()
-            .hasOnly(['status', 'updatedAt']))
+            .hasOnly(['status', 'cancellationReason', 'updatedAt']))
         || (signedIn()
           && resource.data.patientId == request.auth.uid
           && resource.data.status in ['PENDING', 'CONFIRMED']
@@ -179,7 +203,16 @@ service cloud.firestore {
 
     match /notifications/{notificationId} {
       allow get, list: if isAdmin() || (signedIn() && resource.data.userId == request.auth.uid);
-      allow create: if isAdmin();
+      allow create: if isAdmin() || (isDoctor()
+        && request.resource.data.type == 'APPOINTMENT_NO_SHOW_CANCELLED'
+        && request.resource.data.isRead == false
+        && request.resource.data.appointmentId is string
+        && getAfter(/databases/$(database)/documents/appointments/$(request.resource.data.appointmentId)).data.doctorId == request.auth.uid
+        && getAfter(/databases/$(database)/documents/appointments/$(request.resource.data.appointmentId)).data.patientId == request.resource.data.userId
+        && getAfter(/databases/$(database)/documents/appointments/$(request.resource.data.appointmentId)).data.status == 'CANCELLED'
+        && getAfter(/databases/$(database)/documents/appointments/$(request.resource.data.appointmentId)).data.cancellationReason == 'Bệnh nhân không đến sau 15 phút'
+        && getAfter(/databases/$(database)/documents/appointments/$(request.resource.data.appointmentId)).data.noShowAfter is timestamp
+        && request.time >= getAfter(/databases/$(database)/documents/appointments/$(request.resource.data.appointmentId)).data.noShowAfter);
       allow update: if signedIn()
         && resource.data.userId == request.auth.uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isRead', 'readAt']);

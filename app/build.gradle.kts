@@ -1,18 +1,7 @@
-import java.util.Properties
-
 plugins {
     alias(libs.plugins.android.application)
     id("com.google.gms.google-services")
 }
-
-val testAccounts = Properties().apply {
-    val credentialsFile = rootProject.file("test-accounts.properties")
-    if (credentialsFile.exists()) credentialsFile.inputStream().use { load(it) }
-}
-
-fun testAccountValue(name: String): String = testAccounts.getProperty(name, "")
-    .replace("\\", "\\\\")
-    .replace("\"", "\\\"")
 
 android {
     namespace = "com.example.medicare"
@@ -33,17 +22,7 @@ android {
     }
 
     buildTypes {
-        debug {
-            listOf("ADMIN", "DOCTOR", "PATIENT").forEach { role ->
-                buildConfigField("String", "TEST_${role}_EMAIL", "\"${testAccountValue("${role}_EMAIL")}\"")
-                buildConfigField("String", "TEST_${role}_PASSWORD", "\"${testAccountValue("${role}_PASSWORD")}\"")
-            }
-        }
         release {
-            listOf("ADMIN", "DOCTOR", "PATIENT").forEach { role ->
-                buildConfigField("String", "TEST_${role}_EMAIL", "\"\"")
-                buildConfigField("String", "TEST_${role}_PASSWORD", "\"\"")
-            }
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

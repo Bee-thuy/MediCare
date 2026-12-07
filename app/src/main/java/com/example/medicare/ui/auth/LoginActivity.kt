@@ -4,7 +4,6 @@ import android.content.Intent
 import android.os.Bundle
 import android.view.View
 import androidx.core.view.WindowCompat
-import com.example.medicare.BuildConfig
 import com.example.medicare.R
 import com.example.medicare.data.auth.AuthRepository
 import com.example.medicare.databinding.ActivityLoginBinding
@@ -32,26 +31,6 @@ class LoginActivity : FullscreenActivity() {
             startActivity(Intent(this, ForgotPasswordActivity::class.java))
         }
         binding.loginButton.setOnClickListener { signIn() }
-        if (BuildConfig.DEBUG && listOf(
-                BuildConfig.TEST_ADMIN_EMAIL, BuildConfig.TEST_ADMIN_PASSWORD,
-                BuildConfig.TEST_DOCTOR_EMAIL, BuildConfig.TEST_DOCTOR_PASSWORD,
-                BuildConfig.TEST_PATIENT_EMAIL, BuildConfig.TEST_PATIENT_PASSWORD,
-            ).all { it.isNotBlank() }) {
-            binding.loginQuickAccounts.visibility = View.VISIBLE
-            binding.loginQuickAdmin.text = "Quản trị viên · ${BuildConfig.TEST_ADMIN_EMAIL}"
-            binding.loginQuickDoctor.text = "Bác sĩ · ${BuildConfig.TEST_DOCTOR_EMAIL}"
-            binding.loginQuickPatient.text = "Bệnh nhân · ${BuildConfig.TEST_PATIENT_EMAIL}"
-            binding.loginQuickAdmin.setOnClickListener {
-                authenticate(BuildConfig.TEST_ADMIN_EMAIL, BuildConfig.TEST_ADMIN_PASSWORD)
-            }
-            binding.loginQuickDoctor.setOnClickListener {
-                authenticate(BuildConfig.TEST_DOCTOR_EMAIL, BuildConfig.TEST_DOCTOR_PASSWORD)
-            }
-            binding.loginQuickPatient.setOnClickListener {
-                authenticate(BuildConfig.TEST_PATIENT_EMAIL, BuildConfig.TEST_PATIENT_PASSWORD)
-            }
-        }
-
         intent.getStringExtra(EXTRA_AUTH_MESSAGE)?.let {
             binding.loginMessage.apply {
                 text = it
@@ -99,9 +78,6 @@ class LoginActivity : FullscreenActivity() {
     private fun setLoading(isLoading: Boolean) {
         binding.loginLoading.visibility = if (isLoading) View.VISIBLE else View.GONE
         binding.loginButton.visibility = if (isLoading) View.GONE else View.VISIBLE
-        binding.loginQuickAdmin.isEnabled = !isLoading
-        binding.loginQuickDoctor.isEnabled = !isLoading
-        binding.loginQuickPatient.isEnabled = !isLoading
     }
 
     private fun showMessage(message: String) {

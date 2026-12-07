@@ -291,6 +291,14 @@
             app:icon="@drawable/ic_visit_check" />
 
         <com.google.android.material.button.MaterialButton
+            android:id="@+id/doctorVisitNoShowCancel"
+            style="@style/ClinicalButton.Outline"
+            android:layout_marginBottom="8dp"
+            android:text="Hủy lịch · Bệnh nhân không đến"
+            android:textColor="@color/manager_red"
+            app:strokeColor="@color/manager_red" />
+
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/doctorVisitExam"
             style="@style/ClinicalButton"
             android:layout_marginBottom="8dp"
